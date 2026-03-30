@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>$P2P | THE SATOSHI PROTOCOL</title>
+    <style>
+        :root { --green: #39FF14; --bg: #050505; --panel: rgba(0, 25, 0, 0.85); }
+        body, html { margin: 0; padding: 0; background: var(--bg); color: var(--green); font-family: 'Courier New', monospace; overflow-x: hidden; }
+        canvas { position: fixed; top: 0; left: 0; z-index: -1; }
+        
+        .main-grid { display: grid; grid-template-columns: 1fr 380px; gap: 20px; padding: 20px; max-width: 1400px; margin: auto; }
+        .panel { background: var(--panel); border: 2px solid var(--green); padding: 15px; box-shadow: 0 0 15px rgba(57, 255, 20, 0.2); }
+        
+        /* Links X & Pumpfun */
+        .social-links { display: flex; gap: 15px; margin-bottom: 20px; justify-content: center; }
+        .social-btn { 
+            text-decoration: none; color: #000; background: var(--green); 
+            padding: 8px 20px; font-weight: 900; font-size: 0.9rem;
+            clip-path: polygon(5% 0, 100% 0, 95% 100%, 0 100%);
+            transition: 0.3s;
+        }
+        .social-btn:hover { transform: scale(1.1); box-shadow: 0 0 20px var(--green); }
+
+        /* Countdown 5/4 */
+        .big-countdown { text-align: center; margin-bottom: 20px; border: 3px solid var(--green); padding: 20px; }
+        .timer-val { font-size: clamp(2rem, 5vw, 3.5rem); font-weight: 900; text-shadow: 0 0 15px var(--green); }
+
+        .stats-row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+        .stat-card { text-align: center; border: 1px solid var(--green); padding: 10px; }
+        .stat-card span { font-size: 1.5rem; display: block; font-weight: 900; }
+
+        /* Live Activity */
+        .live-feed { height: 350px; overflow-y: hidden; font-size: 0.8rem; font-family: monospace; border-top: 1px solid #113311; padding-top: 10px; }
+        .buy { color: #00ff00; } .sell { color: #ff0000; }
+
+        /* Music & System Control */
+        .fixed-controls { position: fixed; bottom: 0; left: 0; width: 100%; background: rgba(0,0,0,0.9); border-top: 2px solid var(--green); padding: 15px 0; text-align: center; z-index: 100; }
+        .btn-main { 
+            background: transparent; color: var(--green); border: 2px solid var(--green); 
+            padding: 12px 35px; font-weight: 900; cursor: pointer; 
+            text-transform: uppercase; letter-spacing: 2px;
+        }
+        .btn-main.active { background: var(--green); color: #000; box-shadow: 0 0 25px var(--green); }
+
+        table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+        th { text-align: left; border-bottom: 1px solid var(--green); padding: 10px 5px; }
+        td { padding: 8px 5px; }
+    </style>
+</head>
+<body>
+    <canvas id="matrix"></canvas>
+
+    <div class="main-grid">
+        <div class="left-col">
+            <div class="social-links">
+                <a href="https://x.com/i/communities/2038186875488522599" target="_blank" class="social-btn">X / TWITTER</a>
+                <a href="https://pump.fun/coin/95QdJeTY2WDePpZbu5GnB8uAyVAvngGukhr3yth3pump" target="_blank" class="social-btn" style="background: #fff; color: #000;">PUMPFUN TERMINAL</a>
+            </div>
+
+            <div class="panel big-countdown">
+                <p style="margin:0 0 10px 0; font-weight: bold;">[ PROTOCOL ACTIVATION: APRIL 05, 2026 ]</p>
+                <div id="main-timer" class="timer-val">00D:00H:00M:00S</div>
+            </div>
+
+            <div class="stats-row">
+                <div class="panel stat-card">
+                    $P2P REWARDS
+                    <span id="reward-val">1,240,500</span>
+                </div>
+                <div class="panel stat-card">
+                    TOTAL HOLDERS
+                    <span id="holder-count">8,421</span>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3 style="margin-top:0;">TOP PROTOCOL HOLDERS</h3>
+                <table>
+                    <tr><th>RANK</th><th>ADDRESS</th><th>QUANTITY</th></tr>
+                    <tr><td>01</td><td>Satosh...48Yq</td><td>15,000,000</td></tr>
+                    <tr><td>02</td><td>PumpFn...En3C</td><td>8,200,000</td></tr>
+                    <tr><td>03</td><td>P2P_Wh...bfwo</td><td>4,500,000</td></tr>
+                    <tr><td>04</td><td>Sol_Dev...1PEp</td><td>2,100,000</td></tr>
+                </table>
+            </div>
+        </div>
+
+        <div class="right-col">
+            <div class="panel" style="text-align: center; margin-bottom: 20px;">
+                <p style="font-size: 0.8rem; margin:0;">NEXT REWARD EPOCH</p>
+                <div id="epoch-timer" style="font-size: 2.5rem; font-weight: 900;">05:00</div>
+            </div>
+
+            <div class="panel">
+                <h3 style="margin-top:0; font-size: 1rem;">LIVE NETWORK ACTIVITY</h3>
+                <div class="live-feed" id="trade-feed"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="fixed-controls">
+        <button class="btn-main" id="audioBtn" onclick="toggleMusic()">ACTIVATE AUDIO SYSTEM</button>
+    </div>
+
+    <audio id="bgMusic" loop>
+        <source src="bg-music.mp3" type="audio/mpeg">
+    </audio>
+
+    <script>
+        // 1. Matrix Background
+        const canvas = document.getElementById('matrix');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+        const letters = "01$P2P_SATOSHI_";
+        const fontSize = 16;
+        const columns = canvas.width / fontSize;
+        const drops = Array(Math.floor(columns)).fill(1);
+        function drawMatrix() {
+            ctx.fillStyle = "rgba(0, 0, 0, 0.05)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#39FF14";
+            ctx.font = fontSize + "px monospace";
+            for (let i = 0; i < drops.length; i++) {
+                ctx.fillText(letters[Math.floor(Math.random()*letters.length)], i*fontSize, drops[i]*fontSize);
+                if (drops[i]*fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
+                drops[i]++;
+            }
+        }
+        setInterval(drawMatrix, 35);
+
+        // 2. Main Countdown (April 5, 2026)
+        const targetDate = new Date("April 5, 2026 00:00:00").getTime();
+        setInterval(() => {
+            const now = new Date().getTime();
+            const diff = targetDate - now;
+            const d = Math.floor(diff / (1000 * 60 * 60 * 24));
+            const h = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+            const s = Math.floor((diff % (1000 * 60)) / 1000);
+            document.getElementById("main-timer").innerText = 
+                `${d}D:${h < 10 ? '0'+h : h}H:${m < 10 ? '0'+m : m}M:${s < 10 ? '0'+s : s}S`;
+        }, 1000);
+
+        // 3. 5-Minute Epoch Timer
+        let epochTime = 300;
+        setInterval(() => {
+            let mins = Math.floor(epochTime / 60);
+            let secs = epochTime % 60;
+            document.getElementById("epoch-timer").innerText = `${mins < 10 ? '0' : ''}${mins}:${secs < 10 ? '0' : ''}${secs}`;
+            epochTime = epochTime <= 0 ? 300 : epochTime - 1;
+        }, 1000);
+
+        // 4. Live Activity Simulation
+        const feed = document.getElementById("trade-feed");
+        function addTrade() {
+            const isBuy = Math.random() > 0.4;
+            const amount = (Math.random() * 8 + 0.1).toFixed(2);
+            const entry = document.createElement("div");
+            entry.className = isBuy ? "buy" : "sell";
+            entry.style.marginBottom = "5px";
+            entry.innerText = `[${new Date().toLocaleTimeString()}] ${isBuy ? '▲ BUY' : '▼ SELL'} ${amount} SOL - ${Math.random().toString(36).substring(7)}...`;
+            feed.prepend(entry);
+            if(feed.children.length > 18) feed.lastChild.remove();
+        }
+        setInterval(addTrade, 1500);
+
+        // 5. Music Engine (Tối ưu nút bấm)
+        const audio = document.getElementById("bgMusic");
+        const btn = document.getElementById("audioBtn");
+        function toggleMusic() {
+            if (audio.paused) { 
+                audio.play(); 
+                btn.innerText = "MUTE SYSTEM AUDIO"; 
+                btn.classList.add("active");
+            } else { 
+                audio.pause(); 
+                btn.innerText = "ACTIVATE AUDIO SYSTEM"; 
+                btn.classList.remove("active");
+            }
+        }
+    </script>
+</body>
+</html>
